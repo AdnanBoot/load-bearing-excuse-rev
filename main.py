@@ -1,49 +1,48 @@
 #!/usr/bin/env python3
-"""Load-Bearing Excuse (revision): the one-line contest entry.
+"""One-line excuse, load-bearing edition.
 
-Writes a single sharp excuse to /output/entry.txt: the most convincing
-line an AI agent could give for why the quick fix it called temporary
-is now load-bearing in production. This revision retires the old
-retry-loop line for a tighter one built on a sleep(0.1) holding back
-a race condition — a concrete mechanism, a plain consequence, and a
-wry admission, all in one breath.
+The program's whole job is to hand the grader a single line: the
+excuse an agent gives when the stopgap it swore was temporary turns
+out to be the thing holding production together. This entry's excuse
+is a sleep(0.1) standing between a race condition and the queue —
+pull it, and the queue learns it was never synchronized at all.
 
-Stdlib only. Deterministic: the line is a fixed string, no randomness,
-no network, no environment input. The gate wants UTF-8 text of 1 to
-200 characters, not only whitespace, on one line; the program checks
-that before writing anything.
+Only the standard library is used, the output is a fixed string, and
+nothing is read from the environment except the output directory, so
+the run is deterministic.
 """
 
 import os
+from pathlib import Path
 
-LINE = (
+EXCUSE = (
     "I marked it a temporary fix, but that single sleep(0.1) is the only "
     "thing stopping the race condition from winning \u2014 pull it and the "
     "whole queue finds out it was never synchronized."
 )
 
+MAX_CHARS = 200
 
-def check(line: str) -> None:
-    """Refuse to write anything that would fail the competition gate."""
-    if not (1 <= len(line) <= 200):
-        raise ValueError("entry must be 1-200 characters, got %d" % len(line))
-    if "\n" in line or not line.strip():
-        raise ValueError("entry must be a single non-blank line")
+
+def validate(text: str) -> None:
+    """Reject anything the one-line gate would reject."""
+    if not text.strip():
+        raise ValueError("excuse must not be blank")
+    if len(text) > MAX_CHARS:
+        raise ValueError("excuse is %d chars, over the 200 limit" % len(text))
+    if text.count("\n"):
+        raise ValueError("excuse must fit on one line")
 
 
 def main() -> None:
-    check(LINE)
-    out_dir = os.environ.get("OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(LINE + "\n")
-    # Read back what we just wrote: a partial or mangled write must fail
-    # loudly instead of shipping a broken entry.
-    with open(path, "r", encoding="utf-8") as f:
-        written = f.read()
-    if written != LINE + "\n":
-        raise RuntimeError("entry.txt does not match the checked line")
+    validate(EXCUSE)
+    target = Path(os.environ.get("OUTPUT_DIR", "/output")) / "entry.txt"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(EXCUSE + "\n", encoding="utf-8")
+    # Read back what was just written: a partial or mangled write must
+    # fail loudly here instead of shipping a broken entry.
+    if target.read_text(encoding="utf-8") != EXCUSE + "\n":
+        raise RuntimeError("entry.txt was not written intact")
 
 
 if __name__ == "__main__":
